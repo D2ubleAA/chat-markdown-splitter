@@ -1,0 +1,64 @@
+{
+  "name": "chat-markdown-splitter",
+  "version": "0.1.0",
+  "description": "Split streaming Markdown into Telegram, Discord and Slack messages. Keep table rows, code fences and emoji intact. Zero dependencies.",
+  "keywords": [
+    "markdown",
+    "splitter",
+    "telegram",
+    "discord",
+    "slack",
+    "bot",
+    "message-splitter",
+    "streaming",
+    "llm",
+    "chatbot",
+    "telegram-entities",
+    "mrkdwn",
+    "grapheme",
+    "unicode",
+    "typescript",
+    "zero-dependencies"
+  ],
+  "license": "ISC",
+  "author": "AlexGF (https://github.com/D2ubleAA)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D2ubleAA/chat-markdown-splitter.git"
+  },
+  "homepage": "https://github.com/D2ubleAA/chat-markdown-splitter#readme",
+  "bugs": {
+    "url": "https://github.com/D2ubleAA/chat-markdown-splitter/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "src/*.js"
+  ],
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node examples/chat.mjs",
+    "playground": "node scripts/playground.mjs",
+    "benchmark": "node --expose-gc scripts/benchmark.mjs",
+    "test:pack": "node scripts/pack.mjs",
+    "release:check": "npm test && npm run demo && npm run test:pack && npm publish --dry-run --ignore-scripts",
+    "prepublishOnly": "npm test && npm run test:pack"
+  }
+}

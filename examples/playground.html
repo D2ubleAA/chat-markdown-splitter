@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Chat Markdown Splitter · Local playground</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f6f7;--surface:#fff;--line:#d6dfe3;--ink:#172832;--dim:#496270;--accent:#086655;--pale:#e1f4ec;--warn:#923600;--mono:ui-monospace,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#10191d;--surface:#182429;--line:#35474e;--ink:#ecf6f7;--dim:#a6bbc4;--accent:#82e8cd;--pale:#1c3b35;--warn:#ffb882}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:28px clamp(14px,4vw,48px)}
+a{color:var(--accent)}
+nav,.row,header,footer,.settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,header,footer{justify-content:space-between}
+nav{font:600 14px var(--mono);padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+svg{color:var(--accent);flex-shrink:0}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.13;letter-spacing:-.04em;margin:28px 0 8px}
+p{color:var(--dim);margin:0 0 20px}
+h2{font-size:16px;margin:0}
+select,input,button,textarea{font:inherit;background:var(--surface);color:var(--ink);padding:8px 11px;border:1px solid var(--line);border-radius:8px;max-width:100%}
+button,select,summary{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+.primary{color:var(--surface);background:var(--accent);border-color:transparent;font-weight:600}
+label{display:grid;gap:5px;color:var(--dim);font-size:13px;font-weight:600}
+label>*{font-size:15px;font-weight:400}
+.settings{align-items:flex-end;margin-bottom:18px}
+.settings label:first-child{flex:1;min-width:170px}
+input{width:128px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:17px}
+header{margin-bottom:13px;min-height:32px}
+small,.counter,summary{font-size:13px;color:var(--dim)}
+textarea,pre{font:14px/1.6 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;tab-size:2}
+textarea{width:100%;height:345px;resize:vertical;display:block;padding:14px}
+#progress{height:5px;background:var(--line);border-radius:5px;overflow:hidden;margin:17px 0 12px}
+#bar{height:100%;background:var(--accent);width:100%}
+article{border-radius:10px;padding:13px;background:var(--bg);margin-bottom:12px}
+article header{font-size:13px;color:var(--accent);font-weight:600;margin:0 0 7px;min-height:auto}
+pre{margin:0 0 8px}
+details pre{font-size:12px;margin:12px 0}
+summary{color:var(--accent);font-weight:500}
+details{margin-top:10px}
+#summary{padding:10px 12px;background:var(--pale);color:var(--accent);border-radius:9px;margin-bottom:14px;font-size:14px}
+.warning,[role=alert]{color:var(--warn);overflow-wrap:anywhere}
+#pending{color:var(--dim);margin-top:12px}
+#more{width:100%}
+footer{padding-top:18px;color:var(--dim);font-size:13px}
+@media(max-width:780px){.panels{grid-template-columns:1fr}textarea{height:220px}.settings label{width:100%}input{width:100%}.settings>*{flex:1;min-width:120px}button,select,input{min-height:44px}}
+</style>
+</head>
+<body>
+<main>
+<nav>
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M2 3h16v6H8l-5 4V3m20 9v11l-5-3H9v-6h10"/></svg>chat-markdown-splitter</div>
+  <a href="https://github.com/D2ubleAA/chat-markdown-splitter">GitHub ↗</a>
+</nav>
+<h1>Where will the message split?</h1>
+<p>Inspect the exact outgoing text, source ranges and API payloads. Everything runs locally.</p>
+<div class="settings">
+  <label>Destination<select id="target"><option value="telegram">Telegram · entities</option><option value="discord">Discord · content</option><option value="slack">Slack · mrkdwn</option><option value="slack-stream">Slack · native stream</option><option value="plain">Plain text · lossless</option></select></label>
+  <label>UTF-16 budget<input type="number" id="limit" value="116" min="1" max="4096" required></label>
+  <button id="reset">Use default</button>
+  <label>Try a sample<select id="sample"><option value="hotels">Hotel comparison</option><option value="code">Code review</option><option value="unicode">Emoji &amp; RTL</option><option value="large">160 hotel rows</option></select></label>
+</div>
+<div class="panels">
+  <section>
+    <header><h2><label for="source" style="font:inherit;color:inherit">Incoming Markdown</label></h2><span class="counter" id="count"></span></header>
+    <textarea id="source" spellcheck="false" maxlength="200000" dir="auto"></textarea>
+    <div id="progress"><div id="bar"></div></div>
+    <div class="row"><button id="play" class="primary">Replay stream</button><button id="finish" disabled>Finish now</button><small id="status"></small></div>
+    <details><summary>Pending source</summary><pre id="pending" dir="auto"></pre></details>
+  </section>
+  <section>
+    <header><h2>Outgoing messages</h2><span class="counter" id="total"></span></header>
+    <div id="summary" aria-live="polite"></div>
+    <div id="error" role="alert"></div>
+    <div id="results"></div>
+    <button id="more" hidden>Show more</button>
+  </section>
+</div>
+<footer><span>Zero dependencies · No credentials or network calls</span><span>Source offsets use [start, end).</span></footer>
+</main>
+<script type="module">
+// @runtime
+const $ = id => document.getElementById(id)
+const source = $('source'), target = $('target'), limit = $('limit')
+const hotels = n => '| Hotel | Price | Walk |\n| --- | ---: | --- |\n' +
+  Array.from({length:n}, (_, i) => '| ' + ['Riverside','Juniper','The Finch','Pier 7','Meadow'][i % 5] +
+    (n > 5 ? ' #' + (i + 1) : '') + ' | **€' + (94 + (i * 13) % 70) + '** | ' + (3 + i % 12) + ' min |').join('\n')
+const samples = {
+  hotels: hotels(5),
+  code: '# Check-in window\n\nA small helper for the [booking page](https://example.org).\n\n```ts\nfunction canCheckIn(hour: number) {\n  const opens = 14\n  const closes = 22\n  return hour >= opens && hour < closes\n}\n```\n\n> Times are local to the hotel.',
+  unicode: '¡Hola! 👩🏽‍💻  مرحبًا  こんにちは  👩‍👩‍👧‍👧  🇪🇸  cafe\u0301\n'.repeat(6),
+  large: hotels(160)
+}
+let timer, parts = [], shown = 8, cursor
+function element(tag, value) {
+  const el = document.createElement(tag)
+  if (value !== undefined) el.textContent = value
+  return el
+}
+function draw(pending) {
+  $('count').textContent = source.value.length.toLocaleString('en') + ' units'
+  $('total').textContent = parts.length + ' committed'
+  $('pending').textContent = pending || 'No pending input.'
+  $('status').textContent = pending.length + ' pending'
+  $('bar').style.width = (source.value.length ? cursor / source.value.length * 100 : 100) + '%'
+  const used = parts.reduce((sum, p) => sum + p.text.length, 0)
+  $('summary').textContent = used.toLocaleString('en') + ' outgoing units · ' + limit.value + ' per ' +
+    (target.value === 'slack-stream' ? 'stream' : 'message')
+  $('results').replaceChildren()
+  $('more').hidden = parts.length <= shown
+  for (const p of parts.slice(0, shown)) {
+    const card = element('article'), head = element('header')
+    head.append(element('span', 'Message ' + (p.index + 1)), element('span', p.text.length + ' / ' + p.limit))
+    const preview = element('pre', p.text)
+    preview.dir = 'auto'
+    card.append(head, preview, element('small', 'Source [' + p.start + ', ' + p.end + ')'))
+    if (p.diagnostics.length) {
+      const note = element('div', p.diagnostics.join(' · '))
+      note.className = 'warning'
+      card.append(note)
+    }
+    const detail = element('details')
+    detail.append(element('summary', 'Inspect payload'), element('pre', JSON.stringify(p.payload, null, 2)))
+    card.append(detail)
+    $('results').append(card)
+  }
+}
+function stop() {
+  clearInterval(timer)
+  $('finish').disabled = true
+  $('play').disabled = false
+}
+function failed(error) {
+  stop()
+  $('error').textContent = error.message
+}
+function options() {
+  return { target: target.value, limit: limit.valueAsNumber }
+}
+function refresh() {
+  stop()
+  $('error').textContent = ''
+  shown = 8
+  cursor = source.value.length
+  parts = []
+  try { parts = splitMessage(source.value, options()) } catch (e) { failed(e) }
+  draw('')
+}
+function sample() {
+  source.value = samples[$('sample').value]
+  limit.value = $('sample').value === 'large' ? limits[target.value] : 116
+  refresh()
+}
+$('play').onclick = () => {
+  stop()
+  $('error').textContent = ''
+  let s
+  try { s = createMessageStream(options()) } catch (e) { failed(e); return }
+  parts = []
+  cursor = 0
+  draw('')
+  $('finish').disabled = false
+  $('play').disabled = true
+  const step = Math.max(6, Math.ceil(source.value.length / 80))
+  timer = setInterval(() => {
+    try {
+      const delta = source.value.slice(cursor, cursor + step)
+      cursor += delta.length
+      const { ready, pending } = s.push(delta)
+      parts.push(...ready)
+      if (cursor === source.value.length) {
+        parts.push(...s.finish())
+        stop()
+        draw('')
+      } else draw(pending)
+    } catch (e) { failed(e) }
+  }, 65)
+}
+source.oninput = limit.oninput = refresh
+$('finish').onclick = refresh
+$('more').onclick = () => { shown += 8; draw(cursor === source.value.length ? '' : source.value.slice(parts.at(-1)?.end || 0, cursor)) }
+$('reset').onclick = () => { limit.value = limits[target.value]; refresh() }
+target.onchange = () => {
+  const max = target.value === 'plain' ? 65536 : limits[target.value]
+  limit.max = max
+  if (limit.valueAsNumber > max) limit.value = max
+  refresh()
+}
+$('sample').onchange = sample
+sample()
+</script>
+</body>
+</html>

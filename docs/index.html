@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Chat Markdown Splitter · Local playground</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f6f7;--surface:#fff;--line:#d6dfe3;--ink:#172832;--dim:#496270;--accent:#086655;--pale:#e1f4ec;--warn:#923600;--mono:ui-monospace,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#10191d;--surface:#182429;--line:#35474e;--ink:#ecf6f7;--dim:#a6bbc4;--accent:#82e8cd;--pale:#1c3b35;--warn:#ffb882}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:28px clamp(14px,4vw,48px)}
+a{color:var(--accent)}
+nav,.row,header,footer,.settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,header,footer{justify-content:space-between}
+nav{font:600 14px var(--mono);padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+svg{color:var(--accent);flex-shrink:0}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.13;letter-spacing:-.04em;margin:28px 0 8px}
+p{color:var(--dim);margin:0 0 20px}
+h2{font-size:16px;margin:0}
+select,input,button,textarea{font:inherit;background:var(--surface);color:var(--ink);padding:8px 11px;border:1px solid var(--line);border-radius:8px;max-width:100%}
+button,select,summary{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+.primary{color:var(--surface);background:var(--accent);border-color:transparent;font-weight:600}
+label{display:grid;gap:5px;color:var(--dim);font-size:13px;font-weight:600}
+label>*{font-size:15px;font-weight:400}
+.settings{align-items:flex-end;margin-bottom:18px}
+.settings label:first-child{flex:1;min-width:170px}
+input{width:128px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:17px}
+header{margin-bottom:13px;min-height:32px}
+small,.counter,summary{font-size:13px;color:var(--dim)}
+textarea,pre{font:14px/1.6 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;tab-size:2}
+textarea{width:100%;height:345px;resize:vertical;display:block;padding:14px}
+#progress{height:5px;background:var(--line);border-radius:5px;overflow:hidden;margin:17px 0 12px}
+#bar{height:100%;background:var(--accent);width:100%}
+article{border-radius:10px;padding:13px;background:var(--bg);margin-bottom:12px}
+article header{font-size:13px;color:var(--accent);font-weight:600;margin:0 0 7px;min-height:auto}
+pre{margin:0 0 8px}
+details pre{font-size:12px;margin:12px 0}
+summary{color:var(--accent);font-weight:500}
+details{margin-top:10px}
+#summary{padding:10px 12px;background:var(--pale);color:var(--accent);border-radius:9px;margin-bottom:14px;font-size:14px}
+.warning,[role=alert]{color:var(--warn);overflow-wrap:anywhere}
+#pending{color:var(--dim);margin-top:12px}
+#more{width:100%}
+footer{padding-top:18px;color:var(--dim);font-size:13px}
+@media(max-width:780px){.panels{grid-template-columns:1fr}textarea{height:220px}.settings label{width:100%}input{width:100%}.settings>*{flex:1;min-width:120px}button,select,input{min-height:44px}}
+</style>
+</head>
+<body>
+<main>
+<nav>
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M2 3h16v6H8l-5 4V3m20 9v11l-5-3H9v-6h10"/></svg>chat-markdown-splitter</div>
+  <a href="https://github.com/D2ubleAA/chat-markdown-splitter">GitHub ↗</a>
+</nav>
+<h1>Where will the message split?</h1>
+<p>Inspect the exact outgoing text, source ranges and API payloads. Everything runs locally.</p>
+<div class="settings">
+  <label>Destination<select id="target"><option value="telegram">Telegram · entities</option><option value="discord">Discord · content</option><option value="slack">Slack · mrkdwn</option><option value="slack-stream">Slack · native stream</option><option value="plain">Plain text · lossless</option></select></label>
+  <label>UTF-16 budget<input type="number" id="limit" value="116" min="1" max="4096" required></label>
+  <button id="reset">Use default</button>
+  <label>Try a sample<select id="sample"><option value="hotels">Hotel comparison</option><option value="code">Code review</option><option value="unicode">Emoji &amp; RTL</option><option value="large">160 hotel rows</option></select></label>
+</div>
+<div class="panels">
+  <section>
+    <header><h2><label for="source" style="font:inherit;color:inherit">Incoming Markdown</label></h2><span class="counter" id="count"></span></header>
+    <textarea id="source" spellcheck="false" maxlength="200000" dir="auto"></textarea>
+    <div id="progress"><div id="bar"></div></div>
+    <div class="row"><button id="play" class="primary">Replay stream</button><button id="finish" disabled>Finish now</button><small id="status"></small></div>
+    <details><summary>Pending source</summary><pre id="pending" dir="auto"></pre></details>
+  </section>
+  <section>
+    <header><h2>Outgoing messages</h2><span class="counter" id="total"></span></header>
+    <div id="summary" aria-live="polite"></div>
+    <div id="error" role="alert"></div>
+    <div id="results"></div>
+    <button id="more" hidden>Show more</button>
+  </section>
+</div>
+<footer><span>Zero dependencies · No credentials or network calls</span><span>Source offsets use [start, end).</span></footer>
+</main>
+<script type="module">
+// Budgets and offsets are UTF-16 code units. Only invoke ICU near a non-ASCII cut.
+let graphemes
+const special = /[&<>]/
+const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+const escape = s => special.test(s) ? s.replace(/[&<>]/g, c => escapes[c]) : s
+
+function snap(s, at) {
+  if (at <= 0 || at >= s.length) return at
+  if (s.charCodeAt(at - 1) < 128 && s.charCodeAt(at) < 128) {
+    return s[at - 1] === '\r' && s[at] === '\n' ? at - 1 : at
+  }
+  graphemes ??= new Intl.Segmenter('en', { granularity: 'grapheme' })
+  return graphemes.segment(s).containing(at).index
+}
+
+// A combining mark can attach to markup itself (e.g. the * keycap).
+// Check both sides if an overflowing line would be split between tokens.
+function safeAtoms(s, atoms) {
+  if (!atoms || !/[^\x00-\x7f]/.test(s)) return true
+  let at = 0, segments
+  for (const atom of atoms) {
+    at += atom.raw.length
+    if (at === s.length || (s.charCodeAt(at - 1) < 128 && s.charCodeAt(at) < 128)) continue
+    graphemes ??= new Intl.Segmenter('en', { granularity: 'grapheme' })
+    segments ??= graphemes.segment(s)
+    if (segments.containing(at).index !== at) return false
+  }
+  return true
+}
+
+// Return a source offset, never an offset into an encoded entity.
+function fit(s, space, encode = false, soft = true) {
+  let n = Math.min(space, s.length)
+  if (encode && special.test(s.slice(0, n))) {
+    for (let i = 0; i < n; i++) {
+      const c = s.charCodeAt(i)
+      if (c === 38 || c === 60 || c === 62) {
+        space -= c === 38 ? 4 : 3
+        if (space <= i) { n = i; break }
+        n = Math.min(n, space)
+      }
+    }
+  }
+  if (n === s.length) return n
+  n = snap(s, n)
+  if (soft) {
+    const floor = n - (n >> 2)
+    for (let i = n - 1; i >= floor; i--) {
+      const c = s.charCodeAt(i)
+      if (c === 32 || c === 9 || c === 10) {
+        const word = snap(s, i + 1)
+        if (word) return word
+      }
+    }
+  }
+  return n
+}
+
+function checked(value, max, name) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > max) {
+    throw new RangeError(name + ' must be an integer from 1 to ' + max)
+  }
+  return value
+}
+
+function oversized(pos) {
+  throw new RangeError('A single grapheme or escape exceeds the limit at UTF-16 offset ' + pos)
+}
+
+// A deliberately line-local dialect. The alternatives for link destinations are
+// disjoint: nested parentheses are allowed one level deep, without backtracking
+// through arbitrary combinations of delimiters.
+const syntax = /\\([\\`*_[\]()|~>])|\[([^\]\[\n]+)\]\(((?:https?:\/\/|mailto:)(?:[^\s()<>|\\]|\([^\s()<>|\\]*\))+)\)|((?<!`)``|`)([^`\n]+?)\4|(\*\*\*|\*\*|(?<!\w)__(?!_)|~~|\|\||\*|(?<!\w)_)(?=\S)(.+?)(?<!\s)\6(?!(?<=_)\w)/gi
+const markers = { '***': 'bold', '**': 'bold', '__': 'bold', '*': 'italic', '_': 'italic', '~~': 'strikethrough', '||': 'spoiler' }
+const slack = { bold: '*', italic: '_', strikethrough: '~', code: '`' }
+
+function entity(type, length, url) {
+  const item = { type, offset: 0, length }
+  if (url) item.url = url
+  return item
+}
+
+function addEntities(to, from, offset) {
+  if (from) for (const e of from) to.push({ ...e, offset: offset + e.offset })
+}
+
+function span(raw, value, start, type, mark, url, target, depth) {
+  const tg = target === 'telegram'
+  const classic = target === 'slack'
+  let before = mark, after = mark
+  let entities, body = value
+  if (tg) {
+    before = after = ''
+    if (depth < 4 && type !== 'code' && /[*_~|[]/.test(value) && !value.includes('`')) {
+      const inside = render(value, target, depth + 1)
+      if (!url || !inside.entities?.some(e => e.type === 'text_link')) {
+        body = inside.text
+        entities = inside.entities
+      }
+    }
+    const outer = entity(type, body.length, url)
+    entities = entities?.length ? [outer, ...entities] : [outer]
+    if (mark === '***') entities.push(entity('italic', body.length))
+  } else {
+    if (classic) before = after = slack[type] ?? mark
+    if (url) {
+      before = classic ? '<' + escape(url) + '|' : '['
+      after = classic ? '>' : '](' + (target === 'slack-stream' ? escape(url) : url) + ')'
+    }
+    if (target !== 'discord') body = escape(body)
+  }
+  return { raw, text: before + body + after, entities, value, start, type, url, before, after }
+}
+
+function render(s, target, depth = 0) {
+  const tg = target === 'telegram'
+  const classic = target === 'slack'
+  const encode = classic || target === 'slack-stream'
+  const plain = raw => ({ raw, text: encode ? escape(raw) : raw })
+  if (!/[`*_[~|\\#>]/.test(s) && !/^ *[-+] /.test(s)) return plain(s)
+  if (!depth && (tg || classic)) {
+    const title = /^(#{1,6} )(.+?)(?:\r?\n)?$/.exec(s)
+    const quote = /^> (.+?)(?:\r?\n)?$/.exec(s)
+    const list = /^( *)[-*+] /.exec(s)
+    if (title || (quote && tg && !quote[1].includes('`'))) {
+      const n = title ? title[1].length : 2
+      const value = title ? title[2] : quote[1]
+      const raw = s.slice(0, n + value.length)
+      const part = span(raw, value, n, title ? 'bold' : 'blockquote', '**', null, target, depth)
+      if (s.length === raw.length) return part
+      const tail = s.slice(raw.length)
+      return { raw: s, text: part.text + tail, entities: part.entities, atoms: [part, plain(tail)] }
+    }
+    if (list || quote) {
+      const raw = quote ? '> ' : list[0]
+      const text = quote ? '> ' : list[1] + '• '
+      const rest = render(s.slice(raw.length), target, 1)
+      const entities = []
+      addEntities(entities, rest.entities, text.length)
+      return { raw: s, text: text + rest.text, entities, atoms: [{ raw, text }, ...(rest.atoms ?? [rest])] }
+    }
+  }
+  let end = 0, text = ''
+  const atoms = [], entities = []
+  function add(atom) {
+    addEntities(entities, atom.entities, text.length)
+    text += atom.text
+    atoms.push(atom)
+  }
+  // matchAll owns its cursor, including while resolving nested style runs.
+  for (const m of s.matchAll(syntax)) {
+    const [raw, escaped, label, url, ticks, code, marker, value] = m
+    if (m.index > end) add(plain(s.slice(end, m.index)))
+    if (raw.includes('*️') || raw.includes('*⃣')) add(plain(raw))
+    else if (escaped) add(tg ? { raw, text: escaped } : plain(raw))
+    else if (url && ((classic && label.includes('|')) || /[\u0000-\u001f]/.test(url))) add(plain(raw))
+    else add(span(raw, label ?? code ?? value, url ? 1 : (ticks || marker).length,
+      url ? 'text_link' : ticks ? 'code' : markers[marker], ticks || marker, url, target, depth))
+    end = m.index + raw.length
+  }
+  if (!end) return plain(s)
+  if (end < s.length) add(plain(s.slice(end)))
+  if (atoms.length === 1) return atoms[0]
+  return { raw: s, text, entities, atoms }
+}
+
+// Keep the original escapes for source accounting. Odd runs of backslashes
+// escape a pipe, even runs leave it available as a column separator.
+function cells(line) {
+  const s = line.trim()
+  const fields = []
+  let start = 0, slashes = 0, pipe = false
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '|' && slashes % 2 === 0) {
+      if (i) fields.push(s.slice(start, i).trim())
+      start = i + 1
+      pipe = true
+    }
+    slashes = s[i] === '\\' ? slashes + 1 : 0
+  }
+  if (!pipe) return
+  if (start < s.length) fields.push(s.slice(start).trim())
+  if (fields.length) return fields
+}
+
+const limits = Object.freeze({ telegram: 4096, discord: 2000, slack: 4000, 'slack-stream': 12000, plain: 4096 })
+
+function payload(target, text, entities) {
+  switch (target) {
+    case 'telegram': return { text, entities }
+    case 'discord': return { content: text, allowed_mentions: { parse: [], replied_user: false } }
+    case 'slack': return { text, mrkdwn: true, parse: 'none', unfurl_links: false, unfurl_media: false }
+    case 'slack-stream': return { markdown_text: text }
+    default: return { text }
+  }
+}
+
+class Writer {
+  constructor(options = {}) {
+    const { target = 'plain', tables = target === 'plain' ? 'preserve' : 'records' } = options
+    if (typeof options !== 'object' || Array.isArray(options)) throw new TypeError('Expected an options object')
+    if (typeof target !== 'string' || !Object.hasOwn(limits, target)) throw new RangeError('Unknown target')
+    if (!['preserve', 'records'].includes(tables) || (tables === 'records' && target === 'plain')) {
+      throw new RangeError('Invalid table mode for target')
+    }
+    const max = limits[target]
+    this.target = target
+    this.limit = checked(options.limit === undefined ? max : options.limit, target === 'plain' ? 65536 : max, 'limit')
+    this.window = Math.max(512, 2 * this.limit + 64)
+    this.records = tables === 'records'
+    this.encode = target === 'slack' || target === 'slack-stream'
+    this.native = target === 'discord' || target === 'slack-stream'
+    this.tg = target === 'telegram'
+    this.index = 0
+    this.offset = 0
+    this.raw = ''
+    this.text = ''
+    this.entities = []
+    this.notes = new Set()
+    this.ready = []
+    this.fence = null
+  }
+
+  emit() {
+    if (!this.text) return
+    const { offset: start, target, limit, text } = this
+    const end = start + this.raw.length
+    if (!text.trim()) this.notes.add('whitespace-only')
+    if (text.length > limit || start === end) throw new Error('Invalid message boundary')
+    this.ready.push({
+      index: this.index++, target, start, end, limit, text,
+      payload: payload(target, text, this.entities),
+      diagnostics: Array.from(this.notes)
+    })
+    this.offset = end
+    this.raw = this.text = ''
+    this.entities = []
+    this.notes.clear()
+  }
+
+  // Group whole lines and rows whenever possible. Also bound retained source
+  // when a short visible label hides a large Markdown link destination.
+  put(raw, text, entities, note) {
+    if (this.text.length + text.length > this.limit ||
+        this.entities.length + (entities?.length || 0) > 100 ||
+        this.raw.length + raw.length > 3 * this.window) this.emit()
+    if (entities?.length) addEntities(this.entities, entities, this.text.length)
+    this.raw += raw
+    this.text += text
+    if (note) this.notes.add(note)
+  }
+
+  // An indivisible styled run can outgrow a message. Reapply display wrappers,
+  // but charge the original delimiters to the first and last ranges only.
+  run(raw, value = raw, start = 0, before = '', after = '', type, url, note) {
+    let room = this.limit - before.length - after.length
+    if (room < 1 || (url && room * 3 < this.limit)) {
+      return this.run(raw, raw, 0, '', '', null, null, note || 'format-dropped')
+    }
+    let i = 0
+    while (i < value.length) {
+      const remaining = value.slice(i)
+      const n = fit(remaining, room, this.encode)
+      if (!n) {
+        if (before || after) {
+          before = after = ''
+          room = this.limit
+          note = note || 'format-dropped'
+          continue
+        }
+        oversized(this.offset + this.raw.length + (i ? 0 : start))
+      }
+      const last = i + n === value.length
+      const source = raw.slice(i ? start + i : 0, last ? raw.length : start + i + n)
+      const body = remaining.slice(0, n)
+      const text = before + (this.encode ? escape(body) : body) + after
+      const entities = this.tg && type ? [entity(type, text.length, url)] : undefined
+      this.put(source, text, entities, note)
+      i += n
+      if (!last) this.emit()
+    }
+  }
+
+  ordinary(line, note) {
+    if (this.target === 'plain') {
+      if (line.length <= this.limit) this.put(line, line)
+      else this.run(line)
+      return
+    }
+    if (this.native && line.length <= this.limit) {
+      const text = this.encode ? escape(line) : line
+      if (text.length <= this.limit) return this.put(line, text, null, note)
+    }
+    const part = render(line, this.target)
+    if (part.text.length <= this.limit && (part.entities?.length || 0) <= 100) {
+      this.put(line, part.text, part.entities, note)
+      return
+    }
+    if (this.text) this.emit()
+    if (!this.tg && line.startsWith('> ') && !/[*_`[~|]/.test(line)) {
+      this.run(line, line.slice(2), 2, '> ', '', null, null, note)
+      return
+    }
+    if (!safeAtoms(line, part.atoms)) {
+      this.run(line, line, 0, '', '', null, null, 'format-dropped')
+      return
+    }
+    for (const a of part.atoms || [part]) {
+      if (a.text.length <= this.limit && (a.entities?.length || 0) <= 100) {
+        this.put(a.raw, a.text, a.entities, note)
+      } else if (a.value && (a.entities?.length || 0) <= 1) {
+        this.run(a.raw, a.value, a.start, a.before, a.after, a.type, a.url, note)
+      } else {
+        this.run(a.raw, a.raw, 0, '', '', null, null, note || (a.value ? 'format-dropped' : null))
+      }
+    }
+  }
+
+  begin(line, mark, lang) {
+    const open = this.tg ? '' : '```' + (this.target === 'slack' ? '' : lang) + '\n'
+    const close = this.tg ? '' : '\n```'
+    const room = this.limit - open.length - close.length
+    this.fence = { mark, lang, open, close, room, literal: room < 1, raw: line, body: '' }
+  }
+
+  // Defer just the active code fragment. A short example can share a message
+  // with surrounding prose. Long examples receive independent wrappers.
+  commitCode(closing) {
+    const f = this.fence
+    if (!f.body) return
+    let text = f.body, entities
+    if (!f.literal) {
+      if (this.tg) {
+        const pre = entity('pre', text.length)
+        if (f.lang) pre.language = f.lang
+        entities = [pre]
+      } else {
+        const lf = text.endsWith('\n')
+        text = f.open + text + (lf ? f.close.slice(1) : f.close)
+        if (closing?.endsWith('\n') && text.length < this.limit) text += '\n'
+      }
+    }
+    this.put(f.raw + (closing || ''), text, entities, f.literal ? 'format-dropped' : null)
+    if (closing === '') this.notes.add('unclosed-fence')
+    if (closing === undefined) this.emit()
+    f.raw = f.body = ''
+  }
+
+  code(line) {
+    const f = this.fence
+    if (!this.tg && !f.literal && line.includes('```')) {
+      // Classic mrkdwn has no variable-length fence syntax.
+      const longest = line.match(/`{3,}/g).reduce((n, run) => Math.max(n, run.length), 0)
+      if (longest >= f.close.length - 1) {
+        this.commitCode()
+        const marker = '`'.repeat(longest + 1)
+        f.open = marker + f.lang + '\n'
+        f.close = '\n' + marker
+        f.room = this.limit - f.open.length - f.close.length
+        f.literal = this.target === 'slack' || f.room < 1
+      }
+    }
+    const display = this.encode ? escape(line) : line
+    let capacity = f.literal ? this.limit : f.room
+    if (f.body.length + display.length > capacity) this.commitCode()
+    if (display.length <= capacity) {
+      f.raw += line
+      f.body += display
+      return
+    }
+    let rest = line
+    while (rest) {
+      const n = fit(rest, capacity, this.encode, false)
+      if (!n) {
+        if (capacity === this.limit) oversized(this.offset + this.raw.length + f.raw.length)
+        f.literal = true
+        capacity = this.limit
+        continue
+      }
+      const chunk = rest.slice(0, n)
+      f.raw += chunk
+      f.body = this.encode ? escape(chunk) : chunk
+      rest = rest.slice(n)
+      if (rest) this.commitCode()
+    }
+  }
+
+  end(line) {
+    const f = this.fence
+    if (f.body) this.commitCode(line)
+    else this.run(f.raw + line, undefined, 0, '', '', null, null, 'empty-fence')
+    this.fence = null
+  }
+}
+
+const delimiter = s => /^:?-+:?$/.test(s)
+const unpipe = s => s.replace(/\\\|/g, '|')
+const markup = /[`|~*_\[\\#>]/
+const newline = s => s.endsWith('\r\n') ? '\r\n' : s.endsWith('\n') ? '\n' : ''
+
+class Engine extends Writer {
+  constructor(options) {
+    super(options)
+    this.line = this.hold = ''
+    this.header = this.table = null
+    this.continued = false
+    this.rowKey = ''
+  }
+
+  get pending() { return this.raw + (this.fence?.raw || '') + this.hold + this.line }
+
+  release() {
+    if (this.hold) {
+      this.ordinary(this.hold, this.table ? 'table-empty' : null)
+      this.hold = ''
+    }
+    this.table = this.header = null
+  }
+
+  row(line, fields) {
+    const labels = this.table
+    const lead = this.hold
+    this.hold = ''
+    if (fields.length !== labels.length) {
+      if (lead) this.ordinary(lead, 'table-columns')
+      this.ordinary(line, 'table-columns')
+      return
+    }
+    const eol = newline(line)
+    const record = fields.map((cell, i) => labels[i] + ': ' + unpipe(cell)).join(' · ') + eol
+    const r = this.native ? { text: this.encode ? escape(record) : record } : render(record, this.target)
+    if (r.text.length <= this.limit && (r.entities?.length || 0) <= 100) {
+      this.put(lead + line, r.text, r.entities)
+      return
+    }
+    // A row too large for one message is continued field by field. Include
+    // the key on subsequent fields and leave raw delimiters in source order.
+    this.emit()
+    let pos = 0
+    const key = fields[0]
+    const enc = s => this.encode ? escape(s) : s
+    const repeat = key && enc(key).length <= this.limit / 3 ? enc(key) + ' · ' : '↳ '
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i]
+      const at = line.indexOf(field, pos)
+      const end = i === fields.length - 1 ? line.length : at + field.length
+      const extra = i === 0 ? lead : ''
+      const raw = extra + line.slice(pos, end)
+      const prefix = (i ? repeat : '') + enc(labels[i]) + ': '
+      const suffix = i === fields.length - 1 ? eol : '\n'
+      if (!field || prefix.length + suffix.length >= this.limit) {
+        if (raw) this.run(raw, raw, 0, '', '', null, null, 'row-continued')
+      } else {
+        this.run(raw, field, extra.length + at - pos, prefix, suffix, null, null, 'row-continued')
+      }
+      pos = end
+    }
+  }
+
+  accept(line, spilling) {
+    if (/[\ud800-\udfff]/u.test(line)) throw new TypeError('Invalid UTF-16 in input')
+    if (this.target === 'plain') {
+      this.ordinary(line)
+    } else if (this.fence) {
+      const f = this.fence.mark
+      const mark = !this.continued && !spilling && /^ {0,3}(`{3,}|~{3,})[ \t]*\r?\n?$/.exec(line)
+      if (mark && mark[1][0] === f[0] && mark[1].length >= f.length) this.end(line)
+      else this.code(line)
+    } else if (spilling || this.continued) {
+      // Unbounded lines cannot be buffered while waiting for a closing marker.
+      // Keep a small row key when a streamed cell exceeds the lookahead.
+      if (this.table && !this.continued) {
+        const first = cells(line)?.[0]
+        if (first) {
+          const key = this.encode ? escape(first) : first
+          this.rowKey = key.length <= this.limit / 3 ? key + ' · ' : '↳ '
+        }
+      }
+      if (this.rowKey) {
+        const lead = this.hold
+        this.hold = ''
+        this.run(lead + line, line, lead.length, this.continued ? this.rowKey : '', '', null, null, 'row-continued')
+        if (!spilling) this.rowKey = ''
+      } else {
+        this.release()
+        this.run(line, line, 0, '', '', null, null, markup.test(line) ? 'line-window' : null)
+      }
+    } else {
+      this.block(line)
+    }
+    if (!this.fence && (spilling || this.text.length === this.limit)) this.emit()
+    this.continued = spilling
+  }
+
+  block(line) {
+    const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n?$/.exec(line)
+    if (fence && (fence[1][0] !== '`' || !fence[2].includes('`'))) {
+      this.release()
+      const lang = /^\s*([\w.+#-]{1,32})(?:\s|$)/.exec(fence[2])?.[1] || ''
+      this.begin(line, fence[1], lang)
+      return
+    }
+    if (this.records && line.includes('|')) {
+      const values = cells(line)
+      if (values) {
+        if (this.table) return this.row(line, values)
+        if (this.header && values.length === this.header.length && values.every(delimiter)) {
+          this.table = this.header.map((s, i) => unpipe(s) || 'Column ' + (i + 1))
+          this.hold += line
+          this.header = null
+          return
+        }
+        this.release()
+        this.header = values
+        this.hold = line
+        return
+      }
+    }
+    if (this.hold || this.table) this.release()
+    this.ordinary(line)
+  }
+
+  // Look one code point beyond the budget for unformatted prose. Lines with
+  // markup get a larger but still fixed window, independent of packet timing.
+  feed(delta) {
+    if (typeof delta !== 'string') throw new TypeError('Expected a string delta')
+    let i = 0
+    while (i < delta.length) {
+      const lf = delta.indexOf('\n', i)
+      const end = lf < 0 ? delta.length : lf + 1
+      while (i < end) {
+        const length = this.line.length
+        let capacity = this.window
+        if (!this.fence && !this.table) {
+          if (length <= this.limit) capacity = this.limit + 1
+          else if (length === this.limit + 1 && /[\ud800-\udbff]$/.test(this.line)) capacity = this.limit + 2
+        }
+        const to = Math.min(end, i + capacity - length)
+        this.line += delta.slice(i, to)
+        i = to
+        if (i === end && lf >= 0) {
+          this.accept(this.line, false)
+          this.line = ''
+        } else if (this.line.length === capacity) {
+          if (capacity !== this.window && (
+            (capacity === this.limit + 1 && /[\ud800-\udbff]$/.test(this.line)) ||
+            (this.target !== 'plain' && markup.test(this.line))
+          )) continue
+          const n = fit(this.line, this.limit, false, !this.fence)
+          if (!n) oversized(this.offset + this.raw.length + this.hold.length)
+          this.accept(this.line.slice(0, n), true)
+          this.line = this.line.slice(n)
+        }
+      }
+    }
+    return this.take()
+  }
+
+  take() {
+    const output = this.ready
+    this.ready = []
+    return output
+  }
+
+  finish() {
+    if (this.line) this.accept(this.line, false)
+    this.line = ''
+    this.release()
+    if (this.fence) this.end('')
+    this.emit()
+    return this.take()
+  }
+}
+
+function splitMessage(markdown, options) {
+  const engine = new Engine(options)
+  const out = engine.feed(markdown)
+  for (const part of engine.finish()) out.push(part)
+  return out
+}
+
+function createMessageStream(options) {
+  let engine = new Engine(options)
+  return {
+    get pending() { return engine?.pending ?? '' },
+    push(delta) {
+      if (!engine) throw new Error('Stream is closed')
+      try {
+        const ready = engine.feed(delta)
+        return { ready, pending: engine.pending }
+      } catch (error) {
+        engine = null
+        throw error
+      }
+    },
+    finish() {
+      if (!engine) return []
+      const current = engine
+      engine = null
+      return current.finish()
+    }
+  }
+}
+
+function* feed(engine, text) {
+  if (typeof text !== 'string') throw new TypeError('Expected a string delta')
+  const step = engine.window
+  for (let i = 0; i < text.length; i += step) {
+    yield* engine.feed(text.slice(i, i + step))
+  }
+}
+
+function* iterateMessages(markdown, options) {
+  const engine = new Engine(options)
+  yield* feed(engine, markdown)
+  yield* engine.finish()
+}
+
+async function* streamMessages(input, options) {
+  const engine = new Engine(options)
+  if (typeof input === 'string') yield* feed(engine, input)
+  else for await (const delta of input) yield* feed(engine, delta)
+  yield* engine.finish()
+}
+
+// Translate final Slack Markdown messages into ordered API calls. The caller
+// owns credentials, routing fields and the ts returned by chat.startStream.
+async function* slackFrames(parts, options = {}) {
+  const { frameSize = 12000, used = 0 } = options
+  checked(frameSize, 12000, 'frameSize')
+  if (used !== 0) checked(used, 12000, 'used')
+  let total = used
+  for await (const part of parts) {
+    if (part.target !== 'slack-stream' || !part.text || part.text.length > checked(part.limit, 12000, 'limit')) {
+      throw new TypeError('Expected a slack-stream part')
+    }
+    if (total && total + part.text.length > part.limit) {
+      yield { method: 'chat.stopStream', payload: {}, used: total }
+      total = 0
+    }
+    let rest = part.text
+    while (rest) {
+      const n = fit(rest, frameSize, false, false)
+      if (!n) oversized(part.start + part.text.length - rest.length)
+      const method = total ? 'chat.appendStream' : 'chat.startStream'
+      total += n
+      yield { method, payload: { markdown_text: rest.slice(0, n) }, used: total }
+      rest = rest.slice(n)
+    }
+  }
+  if (total) yield { method: 'chat.stopStream', payload: {}, used: total }
+}
+const $ = id => document.getElementById(id)
+const source = $('source'), target = $('target'), limit = $('limit')
+const hotels = n => '| Hotel | Price | Walk |\n| --- | ---: | --- |\n' +
+  Array.from({length:n}, (_, i) => '| ' + ['Riverside','Juniper','The Finch','Pier 7','Meadow'][i % 5] +
+    (n > 5 ? ' #' + (i + 1) : '') + ' | **€' + (94 + (i * 13) % 70) + '** | ' + (3 + i % 12) + ' min |').join('\n')
+const samples = {
+  hotels: hotels(5),
+  code: '# Check-in window\n\nA small helper for the [booking page](https://example.org).\n\n```ts\nfunction canCheckIn(hour: number) {\n  const opens = 14\n  const closes = 22\n  return hour >= opens && hour < closes\n}\n```\n\n> Times are local to the hotel.',
+  unicode: '¡Hola! 👩🏽‍💻  مرحبًا  こんにちは  👩‍👩‍👧‍👧  🇪🇸  cafe\u0301\n'.repeat(6),
+  large: hotels(160)
+}
+let timer, parts = [], shown = 8, cursor
+function element(tag, value) {
+  const el = document.createElement(tag)
+  if (value !== undefined) el.textContent = value
+  return el
+}
+function draw(pending) {
+  $('count').textContent = source.value.length.toLocaleString('en') + ' units'
+  $('total').textContent = parts.length + ' committed'
+  $('pending').textContent = pending || 'No pending input.'
+  $('status').textContent = pending.length + ' pending'
+  $('bar').style.width = (source.value.length ? cursor / source.value.length * 100 : 100) + '%'
+  const used = parts.reduce((sum, p) => sum + p.text.length, 0)
+  $('summary').textContent = used.toLocaleString('en') + ' outgoing units · ' + limit.value + ' per ' +
+    (target.value === 'slack-stream' ? 'stream' : 'message')
+  $('results').replaceChildren()
+  $('more').hidden = parts.length <= shown
+  for (const p of parts.slice(0, shown)) {
+    const card = element('article'), head = element('header')
+    head.append(element('span', 'Message ' + (p.index + 1)), element('span', p.text.length + ' / ' + p.limit))
+    const preview = element('pre', p.text)
+    preview.dir = 'auto'
+    card.append(head, preview, element('small', 'Source [' + p.start + ', ' + p.end + ')'))
+    if (p.diagnostics.length) {
+      const note = element('div', p.diagnostics.join(' · '))
+      note.className = 'warning'
+      card.append(note)
+    }
+    const detail = element('details')
+    detail.append(element('summary', 'Inspect payload'), element('pre', JSON.stringify(p.payload, null, 2)))
+    card.append(detail)
+    $('results').append(card)
+  }
+}
+function stop() {
+  clearInterval(timer)
+  $('finish').disabled = true
+  $('play').disabled = false
+}
+function failed(error) {
+  stop()
+  $('error').textContent = error.message
+}
+function options() {
+  return { target: target.value, limit: limit.valueAsNumber }
+}
+function refresh() {
+  stop()
+  $('error').textContent = ''
+  shown = 8
+  cursor = source.value.length
+  parts = []
+  try { parts = splitMessage(source.value, options()) } catch (e) { failed(e) }
+  draw('')
+}
+function sample() {
+  source.value = samples[$('sample').value]
+  limit.value = $('sample').value === 'large' ? limits[target.value] : 116
+  refresh()
+}
+$('play').onclick = () => {
+  stop()
+  $('error').textContent = ''
+  let s
+  try { s = createMessageStream(options()) } catch (e) { failed(e); return }
+  parts = []
+  cursor = 0
+  draw('')
+  $('finish').disabled = false
+  $('play').disabled = true
+  const step = Math.max(6, Math.ceil(source.value.length / 80))
+  timer = setInterval(() => {
+    try {
+      const delta = source.value.slice(cursor, cursor + step)
+      cursor += delta.length
+      const { ready, pending } = s.push(delta)
+      parts.push(...ready)
+      if (cursor === source.value.length) {
+        parts.push(...s.finish())
+        stop()
+        draw('')
+      } else draw(pending)
+    } catch (e) { failed(e) }
+  }, 65)
+}
+source.oninput = limit.oninput = refresh
+$('finish').onclick = refresh
+$('more').onclick = () => { shown += 8; draw(cursor === source.value.length ? '' : source.value.slice(parts.at(-1)?.end || 0, cursor)) }
+$('reset').onclick = () => { limit.value = limits[target.value]; refresh() }
+target.onchange = () => {
+  const max = target.value === 'plain' ? 65536 : limits[target.value]
+  limit.max = max
+  if (limit.valueAsNumber > max) limit.value = max
+  refresh()
+}
+$('sample').onchange = sample
+sample()
+</script>
+</body>
+</html>
