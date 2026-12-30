@@ -1,22 +1,25 @@
 {
   "name": "chat-markdown-splitter",
   "version": "0.1.0",
-  "description": "Split streaming Markdown into Telegram, Discord and Slack messages. Keep table rows, code fences and emoji intact. Zero dependencies.",
+  "description": "Split long Markdown and streaming LLM replies for Telegram, Discord and Slack bots. Preserve table rows, code blocks and emoji. Zero dependencies.",
   "keywords": [
     "markdown",
-    "splitter",
-    "telegram",
-    "discord",
-    "slack",
-    "bot",
+    "markdown-splitter",
     "message-splitter",
+    "chunking",
+    "telegram",
+    "telegram-bot",
+    "telegram-entities",
+    "discord",
+    "discord.js",
+    "slack",
+    "mrkdwn",
     "streaming",
     "llm",
     "chatbot",
-    "telegram-entities",
-    "mrkdwn",
-    "grapheme",
+    "grammy",
     "unicode",
+    "grapheme",
     "typescript",
     "zero-dependencies"
   ],
@@ -26,7 +29,7 @@
     "type": "git",
     "url": "git+https://github.com/D2ubleAA/chat-markdown-splitter.git"
   },
-  "homepage": "https://github.com/D2ubleAA/chat-markdown-splitter#readme",
+  "homepage": "https://d2ubleaa.github.io/chat-markdown-splitter/",
   "bugs": {
     "url": "https://github.com/D2ubleAA/chat-markdown-splitter/issues"
   },

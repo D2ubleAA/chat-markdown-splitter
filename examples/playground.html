@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Chat Markdown Splitter · Local playground</title>
+<title>Markdown message splitter for Telegram, Discord and Slack bots</title>
+<meta name="description" content="Paste Markdown, set a character limit and replay an AI response. Inspect Telegram entities, Discord messages and Slack payloads in your browser.">
+<link rel="canonical" href="https://d2ubleaa.github.io/chat-markdown-splitter/">
+<meta property="og:title" content="Where will the message split?">
+<meta property="og:description" content="Try a 160-row table, a code block or an emoji at the edge of a Telegram, Discord or Slack message.">
+<meta property="og:image" content="https://d2ubleaa.github.io/chat-markdown-splitter/preview.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}
 :root{--bg:#f4f6f7;--surface:#fff;--line:#d6dfe3;--ink:#172832;--dim:#496270;--accent:#086655;--pale:#e1f4ec;--warn:#923600;--mono:ui-monospace,Consolas,monospace}
@@ -56,10 +62,10 @@ footer{padding-top:18px;color:var(--dim);font-size:13px}
 <main>
 <nav>
   <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M2 3h16v6H8l-5 4V3m20 9v11l-5-3H9v-6h10"/></svg>chat-markdown-splitter</div>
-  <a href="https://github.com/D2ubleAA/chat-markdown-splitter">GitHub ↗</a>
+  <div class="row"><a href="https://www.npmjs.com/package/chat-markdown-splitter">npm ↗</a><a href="https://github.com/D2ubleAA/chat-markdown-splitter">Docs &amp; source ↗</a></div>
 </nav>
 <h1>Where will the message split?</h1>
-<p>Inspect the exact outgoing text, source ranges and API payloads. Everything runs locally.</p>
+<p>Split Markdown for Telegram, Discord or Slack. Inspect each payload before sending. Your text stays in this browser.</p>
 <div class="settings">
   <label>Destination<select id="target"><option value="telegram">Telegram · entities</option><option value="discord">Discord · content</option><option value="slack">Slack · mrkdwn</option><option value="slack-stream">Slack · native stream</option><option value="plain">Plain text · lossless</option></select></label>
   <label>UTF-16 budget<input type="number" id="limit" value="116" min="1" max="4096" required></label>
@@ -82,7 +88,7 @@ footer{padding-top:18px;color:var(--dim);font-size:13px}
     <button id="more" hidden>Show more</button>
   </section>
 </div>
-<footer><span>Zero dependencies · No credentials or network calls</span><span>Source offsets use [start, end).</span></footer>
+<footer><code>npm install chat-markdown-splitter</code><span>Zero dependencies · Source offsets use [start, end).</span></footer>
 </main>
 <script type="module">
 // @runtime
@@ -193,7 +199,15 @@ target.onchange = () => {
   refresh()
 }
 $('sample').onchange = sample
-sample()
+function loadPreset() {
+  const [channel, example] = location.hash.slice(1).split('/')
+  target.value = Object.hasOwn(limits, channel) ? channel : 'telegram'
+  limit.max = target.value === 'plain' ? 65536 : limits[target.value]
+  $('sample').value = Object.hasOwn(samples, example) ? example : 'hotels'
+  sample()
+}
+window.addEventListener('hashchange', loadPreset)
+loadPreset()
 </script>
 </body>
 </html>

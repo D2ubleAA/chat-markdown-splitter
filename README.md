@@ -5,17 +5,19 @@
 [![tests](https://img.shields.io/github/actions/workflow/status/D2ubleAA/chat-markdown-splitter/test.yml?branch=main&style=flat&label=tests)](https://github.com/D2ubleAA/chat-markdown-splitter/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-ISC-6554c0.svg?style=flat)](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/LICENSE)
 
-Split long Markdown and streaming AI replies into **Telegram, Discord and Slack messages**. Keep the hotel name next to its price, reopen a code block with its language, and keep a family emoji together at the character limit.
+**Split long Markdown and streaming LLM replies into messages for Telegram, Discord and Slack bots.** Each part comes with a ready-to-send payload and the range it covers in the original text.
 
-Zero dependencies, including development and peer dependencies. Typed JavaScript, an 8 KiB gzip budget for the runtime, and no network calls. Bring your own bot client.
+**[Try the live playground](https://d2ubleaa.github.io/chat-markdown-splitter/)** · [Bot examples](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/delivery.mjs) · [Benchmarks](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/PERFORMANCE.md)
 
-[Download the offline playground](https://github.com/D2ubleAA/chat-markdown-splitter/raw/refs/heads/main/docs/index.html) · [Bot integration examples](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/delivery.mjs) · [Performance measurements](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/PERFORMANCE.md)
-
-## Quick start
+Zero dependencies. **7.65 KiB** of JavaScript compressed with gzip. TypeScript declarations included. Works in Node.js and modern browsers, without an API key.
 
 ```sh
 npm install chat-markdown-splitter
 ```
+
+## Keep table rows readable across messages
+
+Imagine the second message in a hotel search starts with `| Grove | €112 | 12 min |`. The column headings are back in the first message. The splitter turns each row into a labeled record before deciding where to cut.
 
 ```js
 import { splitMessage } from 'chat-markdown-splitter'
@@ -36,9 +38,23 @@ for (const part of parts) console.log(part.text.trimEnd())
 
 Both messages make sense on their own. Telegram receives the price as a bold entity. `part.payload` holds the fields for the API, and `answer.slice(part.start, part.end)` recovers the exact original input assigned to that part.
 
+[![Interactive splitter showing five hotels grouped into three Telegram messages with column labels on every row](https://d2ubleaa.github.io/chat-markdown-splitter/preview.png)](https://d2ubleaa.github.io/chat-markdown-splitter/)
+
+Try [160 hotel rows in Telegram](https://d2ubleaa.github.io/chat-markdown-splitter/#telegram/large), [a TypeScript code block in Discord](https://d2ubleaa.github.io/chat-markdown-splitter/#discord/code) or [a Slack stream with emoji and RTL text](https://d2ubleaa.github.io/chat-markdown-splitter/#slack-stream/unicode). Change the budget, replay the stream, then expand **Inspect payload**. Your input stays in your browser.
+
+## Which function should I use?
+
+| Input | Function | Output |
+| --- | --- | --- |
+| A finished reply | `splitMessage(markdown, options)` | An array of message parts |
+| A large string | `iterateMessages(markdown, options)` | A synchronous iterator |
+| Token callbacks | `createMessageStream(options)` | A stateful splitter with `push` and `finish` |
+| LLM text deltas | `streamMessages(deltas, options)` | An async iterator you can consume at delivery speed |
+| Native Slack streaming | `slackFrames(parts, options)` | Ordered start, append and stop calls |
+
 Requires Node.js 20.19.x or later in the 20.x line, Node.js 22.12+ or a modern browser with `Intl.Segmenter`. The package ships native ES modules and TypeScript declarations. Supported Node versions can also load the same files with `require('chat-markdown-splitter')`.
 
-## Choose a destination
+## Telegram, Discord and Slack message limits
 
 | `target` | Default | `part.payload` |
 | --- | ---: | --- |
@@ -67,7 +83,7 @@ console.log(slack.text) // *Reserved* for 👩🏽‍💻 — <https://example.o
 
 The payload leaves out chat IDs, routing, authentication and retries. The [delivery examples](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/delivery.mjs) show grammY, discord.js (camelCase options) and Slack Web API client calls.
 
-## Stream an answer
+## Stream LLM output without sending the same text twice
 
 Use `createMessageStream(options)` with callbacks or a token loop. Every `push(delta)` returns `{ ready, pending }`. Send each ready part once, in order. The pending string is the uncommitted **original Markdown** for a local preview. It may end mid-token or mid-surrogate.
 
@@ -103,7 +119,7 @@ const pieces = [...iterateMessages(input, { limit: 12 })]
 console.log(pieces.map(p => p.text).join('') === input) // true
 ```
 
-### Native Slack streams
+### Slack streaming and the 12,000-character limit
 
 `slackFrames(parts, { frameSize, used })` turns committed `'slack-stream'` parts into an ordered async sequence of `{ method, payload, used }`. It stops the current stream before the next part would exceed its cumulative budget. `frameSize` limits the size of one call, defaulting to 12,000. Set `used` when resuming an existing stream. It defaults to zero. A nonzero value assumes you already have the active timestamp.
 
@@ -164,7 +180,7 @@ npm run benchmark
 npm run release:check
 ```
 
-Open `docs/index.html` directly after regenerating the playground. Try 160 hotel rows, inspect each payload and replay a response in small deltas. The page makes no requests.
+Open `docs/index.html` directly after regenerating the playground or [download the standalone HTML](https://github.com/D2ubleAA/chat-markdown-splitter/raw/refs/heads/main/docs/index.html). The splitter runs locally.
 
 The release check installs the packed tarball in a fresh offline consumer, checks ESM and CommonJS imports, runs these JavaScript examples and performs an npm publication dry run. It does not publish. See [the release checklist](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/RELEASING.md).
 
