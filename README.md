@@ -9,7 +9,7 @@
 
 **[Try the live playground](https://d2ubleaa.github.io/chat-markdown-splitter/)** · [Bot examples](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/delivery.mjs) · [Benchmarks](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/PERFORMANCE.md)
 
-Zero dependencies. **7.65 KiB** of JavaScript compressed with gzip. TypeScript declarations included. Works in Node.js and modern browsers, without an API key.
+Zero dependencies. **7.67 KiB** of JavaScript compressed with gzip. TypeScript declarations included. Works in Node.js and modern browsers, without an API key.
 
 ```sh
 npm install chat-markdown-splitter

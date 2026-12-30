@@ -115,7 +115,8 @@ export class Writer {
       return
     }
     if (this.text) this.emit()
-    if (!this.tg && line.startsWith('> ') && !/[*_`[~|]/.test(line)) {
+    // Only repeat a quote prefix if there is a body to split.
+    if (!this.tg && /^> [^\r\n]/.test(line) && !/[*_`[~|]/.test(line)) {
       this.run(line, line.slice(2), 2, '> ', '', null, null, note)
       return
     }

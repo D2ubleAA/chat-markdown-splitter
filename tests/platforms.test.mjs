@@ -82,6 +82,29 @@ test('long styles and links are reopened within their budgets', () => {
   assert.equal(small.map(p => p.text).join(''), link)
 })
 
+test('a bare Slack quote marker keeps its source range, even at the end of a stream', async () => {
+  for (const target of ['slack', 'slack-stream']) {
+    for (const ending of ['', '\n', '\r\n']) {
+      const input = '> ' + ending
+      const options = { target, limit: 4 }
+      const parts = check(input, options)
+      assert.equal(parts.map(p => p.text).join(''), '&gt; ' + ending)
+      assert.deepEqual(incremental(input, options), parts)
+      assert.deepEqual([...iterateMessages(input, options)], parts)
+      assert.deepEqual(await collect(streamMessages(['>', ' ', ending], options)), parts)
+    }
+
+    const options = { target, limit: 3 }
+    assert.throws(() => splitMessage('> ', options), RangeError)
+    assert.throws(() => incremental('> ', options), RangeError)
+    assert.throws(() => [...iterateMessages('> ', options)], RangeError)
+    await assert.rejects(collect(streamMessages(['>', ' '], options)), RangeError)
+
+    const parts = check('done\n> ', { target, limit: 5 })
+    assert.deepEqual(parts.map(p => p.text), ['done\n', '&gt; '])
+  }
+})
+
 test('Slack escapes count against final capacity and are never cut in half', () => {
   const input = '&<><a>'.repeat(80) + '\n'
   const chunks = check(input, { target: 'slack', limit: 19 })
