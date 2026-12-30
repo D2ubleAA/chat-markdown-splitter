@@ -55,7 +55,8 @@ details{margin-top:10px}
 #pending{color:var(--dim);margin-top:12px}
 #more{width:100%}
 footer{padding-top:18px;color:var(--dim);font-size:13px}
-@media(max-width:780px){.panels{grid-template-columns:1fr}textarea{height:220px}.settings label{width:100%}input{width:100%}.settings>*{flex:1;min-width:120px}button,select,input{min-height:44px}}
+@media(max-width:780px){.panels{grid-template-columns:1fr}textarea{height:220px}.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}input{width:100%}button,select,input{min-height:44px}}
+@media(max-width:460px){.settings label:first-child,.settings label:last-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
