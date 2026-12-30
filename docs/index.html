@@ -54,6 +54,14 @@ details{margin-top:10px}
 .warning,[role=alert]{color:var(--warn);overflow-wrap:anywhere}
 #pending{color:var(--dim);margin-top:12px}
 #more{width:100%}
+[hidden]{display:none!important}
+#delivery{justify-content:space-between;margin-bottom:12px}
+#delivery label{display:flex;align-items:center;font-size:14px;color:var(--ink);gap:8px;cursor:pointer}
+#paged{width:17px;height:17px;min-height:0;accent-color:var(--accent)}
+#controls{justify-content:space-between;margin:10px 0}
+#controls button{min-width:82px;min-height:42px}
+#position{font-variant-numeric:tabular-nums;font-size:14px}
+#results.paging pre:first-of-type{max-height:45vh;overflow:auto;scrollbar-gutter:stable}
 footer{padding-top:18px;color:var(--dim);font-size:13px}
 @media(max-width:780px){.panels{grid-template-columns:1fr}textarea{height:220px}.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}input{width:100%}button,select,input{min-height:44px}}
 @media(max-width:460px){.settings label:first-child,.settings label:last-child{grid-column:1/-1}}
@@ -83,8 +91,17 @@ footer{padding-top:18px;color:var(--dim);font-size:13px}
   </section>
   <section>
     <header><h2>Outgoing messages</h2><span class="counter" id="total"></span></header>
+    <div class="row" id="delivery">
+      <label><input id="paged" type="checkbox">Edit one Telegram message</label>
+      <a href="https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/TELEGRAM.md">Bot example ↗</a>
+    </div>
     <div id="summary" aria-live="polite"></div>
     <div id="error" role="alert"></div>
+    <div class="row" id="controls" hidden>
+      <button id="prev" aria-label="Previous page">‹ Prev</button>
+      <span id="position" aria-live="polite"></span>
+      <button id="next" aria-label="Next page">Next ›</button>
+    </div>
     <div id="results"></div>
     <button id="more" hidden>Show more</button>
   </section>
@@ -745,6 +762,24 @@ async function* slackFrames(parts, options = {}) {
   }
   if (total) yield { method: 'chat.stopStream', payload: {}, used: total }
 }
+
+function pagePayload(pages, key, index = 0) {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= pages.length) {
+    throw new RangeError('Page out of range')
+  }
+  const payload = pages[index]
+  if (pages.length === 1) return payload
+  if (typeof key !== 'string' || !/^[A-Za-z0-9_-]+$/.test(key) ||
+      ('pg:' + key + ':' + (pages.length - 1)).length > 64) {
+    throw new RangeError('Use a short ASCII key for this result set')
+  }
+  const row = []
+  const button = (text, dest) => row.push({ text, callback_data: 'pg:' + key + ':' + dest })
+  if (index > 0) button('‹ ' + index + '/' + pages.length, index - 1)
+  if (index + 1 < pages.length) button((index + 2) + '/' + pages.length + ' ›', index + 1)
+  // Putting the destinations on buttons keeps every entity offset intact.
+  return { ...payload, reply_markup: { inline_keyboard: [row] } }
+}
 const $ = id => document.getElementById(id)
 const source = $('source'), target = $('target'), limit = $('limit')
 const hotels = n => '| Hotel | Price | Walk |\n| --- | ---: | --- |\n' +
@@ -756,7 +791,7 @@ const samples = {
   unicode: '¡Hola! 👩🏽‍💻  مرحبًا  こんにちは  👩‍👩‍👧‍👧  🇪🇸  cafe\u0301\n'.repeat(6),
   large: hotels(160)
 }
-let timer, parts = [], shown = 8, cursor
+let timer, parts = [], shown = 8, cursor, pageIndex = 0
 function element(tag, value) {
   const el = document.createElement(tag)
   if (value !== undefined) el.textContent = value
@@ -772,10 +807,28 @@ function draw(pending) {
   $('summary').textContent = used.toLocaleString('en') + ' outgoing units · ' + limit.value + ' per ' +
     (target.value === 'slack-stream' ? 'stream' : 'message')
   $('results').replaceChildren()
-  $('more').hidden = parts.length <= shown
-  for (const p of parts.slice(0, shown)) {
+  const telegram = target.value === 'telegram'
+  const streaming = cursor < source.value.length
+  $('delivery').hidden = !telegram
+  $('paged').disabled = streaming
+  const paging = telegram && $('paged').checked && !streaming
+  const visible = paging ? parts.filter(p => p.text.trim()) : parts
+  const size = visible.length
+  pageIndex = Math.max(0, Math.min(pageIndex, size - 1))
+  $('controls').hidden = !paging || size < 2
+  $('results').classList.toggle('paging', paging)
+  $('prev').disabled = pageIndex === 0
+  $('next').disabled = pageIndex + 1 >= size
+  $('position').textContent = size ? 'Page ' + (pageIndex + 1) + ' of ' + size : ''
+  if (paging) {
+    $('total').textContent = size ? '1 message' : '0 messages'
+    $('summary').textContent = !size ? 'No text to send' : size === 1 ? 'One page · no buttons needed' :
+      '1 send · ' + (size - 1) + (size === 2 ? ' edit' : ' edits') + ' to read all ' + size + ' pages'
+  }
+  $('more').hidden = paging || parts.length <= shown
+  for (const p of paging ? visible.slice(pageIndex, pageIndex + 1) : parts.slice(0, shown)) {
     const card = element('article'), head = element('header')
-    head.append(element('span', 'Message ' + (p.index + 1)), element('span', p.text.length + ' / ' + p.limit))
+    head.append(element('span', paging ? 'Page ' + (pageIndex + 1) : 'Message ' + (p.index + 1)), element('span', p.text.length + ' / ' + p.limit))
     const preview = element('pre', p.text)
     preview.dir = 'auto'
     card.append(head, preview, element('small', 'Source [' + p.start + ', ' + p.end + ')'))
@@ -785,7 +838,8 @@ function draw(pending) {
       card.append(note)
     }
     const detail = element('details')
-    detail.append(element('summary', 'Inspect payload'), element('pre', JSON.stringify(p.payload, null, 2)))
+    const body = paging ? pagePayload(visible.map(part => part.payload), 'demo', pageIndex) : p.payload
+    detail.append(element('summary', 'Inspect payload'), element('pre', JSON.stringify(body, null, 2)))
     card.append(detail)
     $('results').append(card)
   }
@@ -806,6 +860,7 @@ function refresh() {
   stop()
   $('error').textContent = ''
   shown = 8
+  pageIndex = 0
   cursor = source.value.length
   parts = []
   try { parts = splitMessage(source.value, options()) } catch (e) { failed(e) }
@@ -813,7 +868,7 @@ function refresh() {
 }
 function sample() {
   source.value = samples[$('sample').value]
-  limit.value = $('sample').value === 'large' ? limits[target.value] : 116
+  limit.value = $('sample').value === 'large' ? (target.value === 'telegram' && $('paged').checked ? 800 : limits[target.value]) : 116
   refresh()
 }
 $('play').onclick = () => {
@@ -822,6 +877,7 @@ $('play').onclick = () => {
   let s
   try { s = createMessageStream(options()) } catch (e) { failed(e); return }
   parts = []
+  pageIndex = 0
   cursor = 0
   draw('')
   $('finish').disabled = false
@@ -841,6 +897,9 @@ $('play').onclick = () => {
     } catch (e) { failed(e) }
   }, 65)
 }
+$('paged').onchange = refresh
+$('prev').onclick = () => { pageIndex--; draw('') }
+$('next').onclick = () => { pageIndex++; draw('') }
 source.oninput = limit.oninput = refresh
 $('finish').onclick = refresh
 $('more').onclick = () => { shown += 8; draw(cursor === source.value.length ? '' : source.value.slice(parts.at(-1)?.end || 0, cursor)) }
@@ -853,7 +912,8 @@ target.onchange = () => {
 }
 $('sample').onchange = sample
 function loadPreset() {
-  const [channel, example] = location.hash.slice(1).split('/')
+  const [channel, example, display] = location.hash.slice(1).split('/')
+  $('paged').checked = channel === 'telegram' && display === 'pages'
   target.value = Object.hasOwn(limits, channel) ? channel : 'telegram'
   limit.max = target.value === 'plain' ? 65536 : limits[target.value]
   $('sample').value = Object.hasOwn(samples, example) ? example : 'hotels'

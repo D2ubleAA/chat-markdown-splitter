@@ -42,6 +42,24 @@ Both messages make sense on their own. Telegram receives the price as a bold ent
 
 Try [160 hotel rows in Telegram](https://d2ubleaa.github.io/chat-markdown-splitter/#telegram/large), [a TypeScript code block in Discord](https://d2ubleaa.github.io/chat-markdown-splitter/#discord/code) or [a Slack stream with emoji and RTL text](https://d2ubleaa.github.io/chat-markdown-splitter/#slack-stream/unicode). Change the budget, replay the stream, then expand **Inspect payload**. Your input stays in your browser.
 
+## Telegram pagination with an inline keyboard
+
+When someone is choosing a hotel, one editable message can be easier to browse. [Try the paged demo](https://d2ubleaa.github.io/chat-markdown-splitter/#telegram/large/pages) or [run the two bot commands](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/TELEGRAM.md).
+
+```js
+import { splitMessage } from 'chat-markdown-splitter'
+
+const notes = '🏨 **Riverside** is near the station.\n\n**Juniper** offers late checkout.'
+const pages = splitMessage(notes, { target: 'telegram', limit: 45 })
+  .filter(part => part.text.trim())
+  .map(part => part.payload)
+
+console.log(pages[0]) // First send
+console.log(pages[1]) // Edit the same message when the reader taps Next
+```
+
+Use each page's `text` and `entities` together, without `parse_mode`. The [copyable bot example](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/telegram-pages.mjs) handles a fixed catalog with repeated headings, per-user search results, double taps and expired buttons. It ships in `examples/` and adds no code to the runtime. For a live stream or an answer people want to forward in full, send the individual parts.
+
 ## Which function should I use?
 
 | Input | Function | Output |

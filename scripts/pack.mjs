@@ -14,7 +14,7 @@ const raw = execFileSync(process.execPath, [npm, 'pack', '--json', '--ignore-scr
 const result = JSON.parse(raw)
 const pkg = Array.isArray(result) ? result[0] : result['chat-markdown-splitter']
 const runtime = ['index.js', 'src/engine.js', 'src/inline.js', 'src/width.js', 'src/writer.js']
-const files = ['LICENSE', 'README.md', 'package.json', 'index.d.ts', ...runtime]
+const files = ['LICENSE', 'README.md', 'package.json', 'index.d.ts', 'examples/telegram-pages.mjs', ...runtime]
 assert.deepEqual(pkg.files.map(f => f.path).sort(), files.sort())
 assert.equal(pkg.name, 'chat-markdown-splitter')
 const code = Buffer.concat(runtime.map(f => readFileSync(f)))
@@ -52,6 +52,12 @@ try {
       'if (splitMessage("x".repeat(2001), {target:"discord"}).length !== 2) throw Error("discord")'
     ].join('\n'))
   }
+  run('--input-type=module', '-e', [
+    "import { hotelPages, markdownPages, pagePayload } from './node_modules/chat-markdown-splitter/examples/telegram-pages.mjs'",
+    "const pages = hotelPages(Array.from({ length: 11 }, () => ({ name:'Bay', price:99, walk:3 })))",
+    "if (pagePayload(pages, 'v1').reply_markup.inline_keyboard[0][0].callback_data !== 'pg:v1:1') throw Error('button')",
+    "if (markdownPages('🏨 **Bay**')[0].entities[0].offset !== 3) throw Error('entity')"
+  ].join('\n'))
   const doc = readFileSync(join(installed, 'README.md'), 'utf8')
   const examples = Array.from(doc.matchAll(/^```js\n([\s\S]*?)^```/gm))
   assert(examples.length >= 3)
