@@ -136,7 +136,7 @@ for await (const frame of slackFrames(parts, { frameSize: 24 })) {
 }
 ```
 
-Only committed text enters the frame plan. A short answer can stay pending until EOF. Each `chat.startStream` needs routing fields and returns a `ts`. Pass that timestamp to the following `chat.appendStream` and `chat.stopStream` calls. The last active stream is closed on normal completion. Handle timeouts, cancellation, failures and cleanup in your transport. Slack's [stream lifetime and cumulative limits](https://docs.slack.dev/reference/methods/chat.appendStream/) still apply.
+Only committed text enters the frame plan. A short answer can stay pending until EOF. Each `chat.startStream` needs routing fields and returns a `ts`. Pass that timestamp to the following `chat.appendStream` and `chat.stopStream` calls. The frame plan ends with a stop on normal completion. The [delivery example](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/examples/delivery.mjs) also tries to close the active stream if the input or an append fails. It propagates the original error even if cleanup fails. Set timeouts and handle cancellation in your transport. Slack's [stream lifetime and cumulative limits](https://docs.slack.dev/reference/methods/chat.appendStream/) still apply.
 
 ## Formatting and limits
 

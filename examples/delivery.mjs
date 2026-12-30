@@ -28,16 +28,28 @@ export async function toSlackStream(web, startFields, deltas) {
   const parts = streamMessages(deltas, { target: 'slack-stream' })
   const { channel } = startFields
   let ts
-  for await (const { method, payload } of slackFrames(parts, { frameSize: 2000 })) {
-    if (method === 'chat.startStream') {
-      const result = await web.chat.startStream({ ...startFields, ...payload })
-      ts = result.ts
-      if (!ts) throw new Error('Slack did not return a stream timestamp')
-    } else if (method === 'chat.appendStream') {
-      await web.chat.appendStream({ channel, ts, ...payload })
-    } else {
-      await web.chat.stopStream({ channel, ts })
-      ts = undefined
+  async function stop() {
+    const active = ts
+    ts = undefined
+    await web.chat.stopStream({ channel, ts: active })
+  }
+  try {
+    for await (const { method, payload } of slackFrames(parts, { frameSize: 2000 })) {
+      if (method === 'chat.startStream') {
+        const result = await web.chat.startStream({ ...startFields, ...payload })
+        ts = result.ts
+        if (!ts) throw new Error('Slack did not return a stream timestamp')
+      } else if (method === 'chat.appendStream') {
+        await web.chat.appendStream({ channel, ts, ...payload })
+      } else {
+        await stop()
+      }
     }
+  } catch (error) {
+    if (ts) {
+      // The original failure is the one the caller needs to handle.
+      try { await stop() } catch {}
+    }
+    throw error
   }
 }
