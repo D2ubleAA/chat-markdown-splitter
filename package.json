@@ -1,7 +1,8 @@
 {
   "name": "chat-markdown-splitter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Split Markdown and streaming LLM replies for Telegram, Discord and Slack bots. Keep tables, code and emoji intact. Telegram pagination example. Zero dependencies.",
+  "funding": "https://github.com/sponsors/D2ubleAA",
   "keywords": [
     "markdown",
     "markdown-splitter",

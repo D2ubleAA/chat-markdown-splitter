@@ -205,3 +205,9 @@ The release check installs the packed tarball in a fresh offline consumer, check
 ## License
 
 [ISC](https://github.com/D2ubleAA/chat-markdown-splitter/blob/main/LICENSE) © AlexGF
+
+---
+
+If this saved you from counting backticks by hand, you can buy me a coffee. ☕
+
+[![Sponsor Alex on GitHub](https://raw.githubusercontent.com/D2ubleAA/D2ubleAA/main/assets/sponsor.svg)](https://github.com/sponsors/D2ubleAA)
